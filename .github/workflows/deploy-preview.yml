@@ -1,0 +1,83 @@
+name: Deploy IntuneInventory Preview
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: Checkout central preview branch
+        uses: actions/checkout@v4
+        with:
+          repository: roryvossepoel/Intune-Device-Inventory-Analyzer
+          ref: preview
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Regression tests
+        run: npm test
+
+      - name: Build preview
+        run: npm run build
+
+      - name: Mark preview and prevent search indexing
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          page = Path("dist/index.html")
+          html = page.read_text(encoding="utf-8")
+          html = html.replace('content="index,follow"', 'content="noindex,nofollow"')
+          html = html.replace('<title>Intune Device Inventory Analyzer</title>', '<title>Preview | Intune Device Inventory Analyzer</title>')
+          if 'content="noindex,nofollow"' not in html:
+              raise SystemExit("Preview noindex metadata missing")
+          page.write_text(html, encoding="utf-8")
+          Path("dist/robots.txt").write_text("User-agent: *\nAllow: /\n", encoding="utf-8")
+          Path("dist/sitemap.xml").unlink(missing_ok=True)
+          PY
+          echo "Source commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload preview site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy preview
+        id: deployment
+        uses: actions/deploy-pages@v4
