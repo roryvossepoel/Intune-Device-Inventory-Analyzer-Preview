@@ -27,7 +27,7 @@ jobs:
         with:
           repository: roryvossepoel/Intune-Device-Inventory-Analyzer
           ref: preview
-          # Preview revision requested: db3886d25f705360c3d74873d45bf824d64acc61
+          # Preview revision requested: 5b89975a7c8c8039012c647879803d148763f60c
           persist-credentials: false
 
       - name: Setup Node
@@ -43,6 +43,16 @@ jobs:
 
       - name: Build preview
         run: npm run build
+
+      - name: Install browser smoke test runner
+        if: github.event_name != 'schedule'
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+
+      - name: Dashboard browser smoke tests
+        if: github.event_name != 'schedule'
+        run: node scripts/dashboard-browser-smoke.mjs
 
       - name: Mark preview and prevent search indexing
         shell: bash
