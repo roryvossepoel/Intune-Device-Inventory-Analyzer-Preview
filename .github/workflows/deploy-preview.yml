@@ -27,7 +27,7 @@ jobs:
         with:
           repository: roryvossepoel/Intune-Device-Inventory-Analyzer
           ref: preview
-          # Preview revision requested: b0f30f96770cc1489aae95723e6da1ef06e46b0b
+          # Preview revision requested: b98688a8377ad7aee3fcf2b855f737437ea003f5
           persist-credentials: false
 
       - name: Setup Node
