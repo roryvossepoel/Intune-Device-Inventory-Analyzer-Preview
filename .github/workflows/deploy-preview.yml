@@ -27,12 +27,12 @@ jobs:
         with:
           repository: roryvossepoel/Intune-Device-Inventory-Analyzer
           ref: preview
-          # Preview revision requested: 4da67818deba9e237644622361553f6067a5aada
+          # Preview revision requested: eeb0dd8f2a74ebc304a99f1ff8fc155fc4b7112e
           persist-credentials: false
 
       - name: Verify requested source revision
         if: github.event_name == 'push'
-        run: test "$(git rev-parse HEAD)" = "4da67818deba9e237644622361553f6067a5aada"
+        run: test "$(git rev-parse HEAD)" = "eeb0dd8f2a74ebc304a99f1ff8fc155fc4b7112e"
 
       - name: Setup Node
         uses: actions/setup-node@v4
