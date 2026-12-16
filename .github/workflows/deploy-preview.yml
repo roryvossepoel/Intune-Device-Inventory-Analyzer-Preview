@@ -27,8 +27,12 @@ jobs:
         with:
           repository: roryvossepoel/Intune-Device-Inventory-Analyzer
           ref: preview
-          # Preview revision requested: ced3d65988cca673cdcec57bf7f45528793a2ee9
+          # Preview revision requested: 4af90489282c4495874ed07665c8346845dda173
           persist-credentials: false
+
+      - name: Verify requested source revision
+        if: github.event_name == 'push'
+        run: test "$(git rev-parse HEAD)" = "4af90489282c4495874ed07665c8346845dda173"
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -36,7 +40,9 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: npm install
+        run: |
+          npm install
+          node -p '"RESOLVED_DEPENDENCY_LOCK=" + JSON.stringify(require("./package-lock.json"))'
 
       - name: Regression tests
         run: npm test
@@ -48,6 +54,7 @@ jobs:
         if: github.event_name != 'schedule'
         run: |
           npm install --no-save --package-lock=false playwright
+          node -p '"RESOLVED_PLAYWRIGHT=" + require("playwright/package.json").version'
           npx playwright install --with-deps chromium
 
       - name: Dashboard browser smoke tests
