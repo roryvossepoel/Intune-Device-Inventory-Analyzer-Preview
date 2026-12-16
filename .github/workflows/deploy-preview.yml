@@ -29,12 +29,12 @@ jobs:
         with:
           repository: roryvossepoel/Intune-Device-Inventory-Analyzer
           ref: preview
-          # Preview revision requested: 98a50fa2020cc24ccc1d597616e67e0bfafd6c50
+          # Preview revision requested: fda111c0bde5dfeb14f9e50feb3066b16fcd8a3a
           persist-credentials: false
 
       - name: Verify requested source revision
         if: github.event_name == 'push'
-        run: test "$(git rev-parse HEAD)" = "98a50fa2020cc24ccc1d597616e67e0bfafd6c50"
+        run: test "$(git rev-parse HEAD)" = "fda111c0bde5dfeb14f9e50feb3066b16fcd8a3a"
 
       - name: Check whether scheduled publication is needed
         id: revision
