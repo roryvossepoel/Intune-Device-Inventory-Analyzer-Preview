@@ -29,12 +29,12 @@ jobs:
         with:
           repository: roryvossepoel/Intune-Device-Inventory-Analyzer
           ref: preview
-          # Preview revision requested: 18a9d732cf5075a1f4e9d8f9f2bf4dbe733c9d18
+          # Preview revision requested: aa0aac46e1ebb72e1bb1d9b19cde892fe69d7999
           persist-credentials: false
 
       - name: Verify requested source revision
         if: github.event_name == 'push'
-        run: test "$(git rev-parse HEAD)" = "18a9d732cf5075a1f4e9d8f9f2bf4dbe733c9d18"
+        run: test "$(git rev-parse HEAD)" = "aa0aac46e1ebb72e1bb1d9b19cde892fe69d7999"
 
       - name: Check whether scheduled publication is needed
         id: revision
@@ -94,6 +94,8 @@ jobs:
           html = page.read_text(encoding="utf-8")
           html = html.replace('content="index,follow"', 'content="noindex,nofollow"')
           html = html.replace('<title>Intune Device Inventory Analyzer</title>', '<title>Preview | Intune Device Inventory Analyzer</title>')
+          # Keep canonical/og:url on production, but let preview crawlers fetch the actual staged share image.
+          html = html.replace('https://intuneinventory.com/social-preview.png', 'https://preview.intuneinventory.com/social-preview.png')
           if 'content="noindex,nofollow"' not in html:
               raise SystemExit("Preview noindex metadata missing")
           page.write_text(html, encoding="utf-8")
