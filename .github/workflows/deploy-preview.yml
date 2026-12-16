@@ -21,44 +21,71 @@ jobs:
     permissions:
       contents: read
       pages: read
+    outputs:
+      publish: ${{ steps.revision.outputs.publish }}
     steps:
       - name: Checkout central preview branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: roryvossepoel/Intune-Device-Inventory-Analyzer
           ref: preview
-          # Preview revision requested: 6aeba98046da33e58174621fe0d3a018402e75b1
+          # Preview revision requested: c29650357199a70a2c98c5343c36d548f0e51ee7
           persist-credentials: false
 
       - name: Verify requested source revision
         if: github.event_name == 'push'
-        run: test "$(git rev-parse HEAD)" = "6aeba98046da33e58174621fe0d3a018402e75b1"
+        run: test "$(git rev-parse HEAD)" = "c29650357199a70a2c98c5343c36d548f0e51ee7"
+
+      - name: Check whether scheduled publication is needed
+        id: revision
+        shell: bash
+        run: |
+          CURRENT="$(git rev-parse HEAD)"
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            LIVE="$(curl -fsS --max-time 10 https://preview.intuneinventory.com/preview-version.json | python3 -c 'import json,sys; print(json.load(sys.stdin).get("sourceCommit",""))' || true)"
+            if [ "$LIVE" = "$CURRENT" ]; then
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        if: steps.revision.outputs.publish == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
 
       - name: Install dependencies
+        if: steps.revision.outputs.publish == 'true'
         run: npm ci
 
-      - name: Regression tests
+      - name: Audit locked dependencies
+        if: steps.revision.outputs.publish == 'true'
+        run: npm audit --audit-level=high
+
+      - name: Inventory and security regression tests
+        if: steps.revision.outputs.publish == 'true'
         run: npm test
 
       - name: Build preview
+        if: steps.revision.outputs.publish == 'true'
         run: npm run build
 
       - name: Install browser smoke test runner
-        if: github.event_name != 'schedule'
-        run: |
-          npm install --no-save --package-lock=false playwright@1.66.0
-          npx playwright install --with-deps chromium
+        if: steps.revision.outputs.publish == 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Security and privacy browser regression
+        if: steps.revision.outputs.publish == 'true'
+        run: node scripts/security-browser-smoke.mjs
 
       - name: Dashboard browser smoke tests
-        if: github.event_name != 'schedule'
+        if: steps.revision.outputs.publish == 'true'
         run: node scripts/dashboard-browser-smoke.mjs
 
       - name: Mark preview and prevent search indexing
+        if: steps.revision.outputs.publish == 'true'
         shell: bash
         run: |
           python3 - <<'PY'
@@ -78,15 +105,18 @@ jobs:
           printf '{"sourceCommit":"%s","builtAt":"%s"}\n' "$SOURCE_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > dist/preview-version.json
 
       - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
+        if: steps.revision.outputs.publish == 'true'
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
 
       - name: Upload preview site
-        uses: actions/upload-pages-artifact@v3
+        if: steps.revision.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: dist
 
   deploy:
     needs: build
+    if: needs.build.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -97,4 +127,4 @@ jobs:
     steps:
       - name: Deploy preview
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
